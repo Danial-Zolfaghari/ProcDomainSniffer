@@ -25,6 +25,8 @@
 
 ---
 
+> **Portfolio case study:** [ProcDomainSniffer — engineering overview](https://danial-zolfaghari.github.io/work/procdomainsniffer/) · Danial Zolfaghari / دانیال ذوالفقاری
+
 ## Overview
 
 **ProcDomainSniffer** is a native Windows desktop application for correlating a selected process with observed DNS/domain activity and network endpoints.
