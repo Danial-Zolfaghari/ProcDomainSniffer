@@ -35,6 +35,8 @@ It combines process selection, capture telemetry, DNS observations, resolved IP 
 
 The current Windows build is available from [GitHub Releases](https://github.com/Danial-Zolfaghari/ProcDomainSniffer/releases/latest).
 
+The latest published release is **v0.1.0**. The UAC manifest and streamlined dependency installer described below are unreleased changes on `main`. See [CHANGELOG.md](CHANGELOG.md) for details.
+
 Release assets include:
 
 - `ProcDomainSniffer.GUI.exe` — self-contained Windows x64 executable
@@ -50,7 +52,10 @@ Get-FileHash .\ProcDomainSniffer.GUI.exe -Algorithm SHA256
 
 ```mermaid
 flowchart LR
-    GUI[WPF GUI] --> CORE[ProcDomainSniffer.Core]
+    START[Application launch] --> UAC[Windows UAC elevation]
+    UAC --> GUI[WPF GUI]
+    GUI --> GUARD[Capture prerequisite checks]
+    GUARD --> CORE[ProcDomainSniffer.Core]
     GUI --> PROC[Selected Process / PID]
     CORE --> ETW[Windows ETW / TraceEvent]
     CORE --> TSHARK[TShark]
@@ -92,6 +97,8 @@ The GUI is split into focused tabs:
 - Copy/export-oriented workflows
 - Native dark WPF interface
 - Single-file self-contained Windows build
+- Administrator elevation requested at application launch through the Windows application manifest (unreleased)
+- Streamlined interactive Wireshark installation with dependency rechecks and error reporting (unreleased)
 - No environment-specific private IP ranges hard-coded in the public build
 
 ## Capture pipeline
@@ -130,7 +137,7 @@ sequenceDiagram
 - Windows 10 or Windows 11 x64
 - **Wireshark / TShark** installed
 - **Npcap** installed, driver service running, and at least one Npcap interface visible to TShark
-- Administrator privileges for ETW and capture; the GUI must be run as administrator
+- Administrator privileges for ETW and capture. On `main`, the GUI manifest requests elevation (`requireAdministrator`) at launch; the user must approve the UAC prompt or supply administrator credentials when required.
 
 ### Build requirements
 
@@ -197,11 +204,32 @@ Installation opens the Wireshark installer interactively so you can select
 **Npcap** if needed; Administrator approval and an internet connection may be
 required. No third-party executable is downloaded directly by this app.
 
+On `main`, the installer runs the official x64 Wireshark package through `winget` in interactive mode without a separate application-owned installation console. Standard output and standard error are collected concurrently, and the exit code is checked when installation finishes. The application reports success or failure through its existing dialogs and activity log. If automatic setup fails, it offers to open the official Wireshark download page.
+
 After installation, the GUI locates `tshark.exe`, checks the Npcap driver
 service and refreshes capture interfaces. **Capture is completely disabled**
 (including ETW-only collection) unless TShark, the running Npcap driver and
 at least one Npcap interface are all available. The backend checks these
 requirements again before opening any capture session.
+
+### Dependency setup flow (unreleased)
+
+```mermaid
+flowchart TD
+    START[Start application] --> UAC{Administrator elevation approved?}
+    UAC -->|No| STOP[Application does not start]
+    UAC -->|Yes| CHECK{TShark available?}
+    CHECK -->|No| ASK{Approve Wireshark installation?}
+    ASK -->|Yes| INSTALL[Interactive winget installation]
+    ASK -->|No| BLOCK[Capture remains disabled]
+    INSTALL -->|Failure| ERROR[Report error and offer official download]
+    ERROR --> BLOCK
+    INSTALL -->|Success| VERIFY[Locate TShark and check Npcap/interfaces]
+    CHECK -->|Yes| VERIFY
+    VERIFY --> READY{All capture prerequisites met?}
+    READY -->|Yes| CAPTURE[Enable capture]
+    READY -->|No| BLOCK
+```
 
 For a manual interactive Wireshark installation you can run:
 
@@ -248,7 +276,10 @@ ProcDomainSniffer/
 │  ├─ App.xaml.cs
 │  ├─ MainWindow.xaml
 │  ├─ MainWindow.xaml.cs
+│  ├─ WiresharkInstaller.cs
+│  ├─ app.manifest
 │  └─ ProcDomainSniffer.GUI.csproj
+├─ ProcDomainSniffer.Tests/
 ├─ build-gui.ps1
 ├─ REQUIREMENTS.md
 └─ README.md
@@ -268,13 +299,6 @@ Before sharing captures or screenshots:
 ## Responsible use
 
 Use packet/process monitoring only on systems and networks you own or are explicitly authorized to inspect.
-
-## Author
-
-**Danial Zolfaghari**  
-GitHub: [@Danial-Zolfaghari](https://github.com/Danial-Zolfaghari)
-
----
 
 ## Author
 
