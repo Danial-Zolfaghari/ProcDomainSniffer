@@ -18,6 +18,7 @@
     <DebugType>None</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <ApplicationIcon>Assets\ProcDomainSniffer.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
